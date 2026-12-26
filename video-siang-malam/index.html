@@ -14,10 +14,10 @@
       #langit { position: absolute; inset: 0; z-index: 0; }
       #pemandangan { display: block; width: 1080px; height: 1920px; }
       .judul { position: absolute; inset: 0; font-family: "Libre Caslon Text"; font-style: italic; font-weight: 400; letter-spacing: -0.025em; }
-      .judul span { position: absolute; white-space: nowrap; line-height: 1; }
-      .kota { left: 128px; top: 376px; font-size: 144px; }
-      .malam { left: 208px; top: 530px; font-size: 144px; }
-      .dari { left: 218px; top: 722px; font-size: 56px; letter-spacing: -0.005em; }
+      .judul span { position: absolute; left: 0; width: 1080px; text-align: center; white-space: nowrap; line-height: 1; }
+      .kota { top: 314px; font-size: 132px; }
+      .malam { top: 456px; font-size: 132px; }
+      .dari { top: 632px; font-size: 56px; letter-spacing: -0.005em; }
       #tinta { z-index: 1; color: #1c2a33; }
       #terang { color: #f6f2e9; }
       #terang { z-index: 2; }
@@ -34,7 +34,6 @@
       <div id="terang" class="clip judul" data-start="2.4" data-duration="27.6" data-track-index="2">
         <div id="isi"><span class="kota" data-layout-allow-overlap data-layout-allow-occlusion>Yogyakarta</span><span id="n2" class="malam">nightlife</span><span id="n3" class="dari">from HeHa Sky View</span></div>
       </div>
-      <audio id="suasana" src="assets/suasana.wav" data-start="0" data-duration="30" data-track-index="3" data-volume="1"></audio>
     </div>
     <script>
       window.__timelines = window.__timelines || {};
@@ -51,7 +50,7 @@
         window.addEventListener("hf-seek", (e) => lukis(e.detail.time));
 
         const tl = gsap.timeline({ paused: true });
-        const masuk = (id, t) => tl.fromTo(id, { opacity: 0, x: -26 }, { opacity: 1, x: 0, duration: 0.9, ease: "power3.out" }, t);
+        const masuk = (id, t) => tl.fromTo(id, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.9, ease: "power3.out" }, t);
         masuk("#n2", 7.2); masuk("#n3", 8.1);
         tl.set({}, {}, 30);
         window.__timelines["main"] = tl;
