@@ -9,9 +9,9 @@ precision highp float;
 in vec2 vUv; out vec4 o;
 uniform sampler2D uDay,uBase,uLights,uGlow,uData;
 uniform vec2 uCrop,uCenter,uFlashPos;
-uniform float uDolly,uDollyV,uTime,uCloud,uLit,uFlash,uSky,uPop,uSlice;
-uniform float uEdge[9],uLv[9],uOff[9],uOffV[9];
-uniform vec2 uVel;
+uniform float uDolly,uDollyV,uTime,uCloud,uLit,uFlash,uPop,uFront,uMix;
+uniform vec2 uCropB,uCenterB,uVel;
+uniform float uDollyB;
 uniform int uN;
 const float HORIZON=.522;
 const vec2 VP=vec2(.56,HORIZON);
@@ -59,7 +59,6 @@ vec3 pandang(vec2 q,float lv,float lit,float dolly,float px){
     night=mix(nSky,texture(uBase,g).rgb*vec3(.56,.6,.66),gm);
     vec2 fd=(c-uFlashPos)*vec2(1.,1.7);
     night+=(1.-gm)*uFlash*exp(-dot(fd,fd)*30.)*(smoothstep(.12,.55,lum)*.8+.2)*(.45+1.1*fbm(c*9.))*vec3(.72,.8,1.);
-    night*=uSky;
   }
   if(lv<=.001) return col;
   // Jam di antaranya: cahaya turun dulu, warnanya mendingin belakangan
@@ -85,22 +84,24 @@ vec3 pandang(vec2 q,float lv,float lit,float dolly,float px){
   return col;
 }
 
+const float LEBAR=1.25;                              // gradasi lebih lebar dari layar: tidak ada tepi
 void main(){
-  int i=0; for(int j=1;j<9;j++) if(vUv.x>=uEdge[j]) i=j;
-  float lv=uLv[i],px=uCrop.y/1920.;
-  float lit=lv*uLit;
-  if(uSlice>.5) lit=smoothstep(.42,.85,lv);
-  vec2 q=uCenter+(vUv-.5)*uCrop+vec2(0.,uOff[i]);
+  float px=uCrop.y/1920.;
+  vec2 q=uCenter+(vUv-.5)*uCrop;
+  // Malam mengalir dari kanan; awan membuat batasnya tidak lurus
+  float awan=(noise(q*vec2(5.,7.)+uTime*.12)-.5)*.22;
+  float lv=smoothstep(0.,1.,(uFront*(1.22+LEBAR)-.11-(1.-vUv.x)+awan)/LEBAR);
+  float lit=uLit*smoothstep(.22,.62,lv);
   vec3 col=vec3(0.);
-  // Motion blur sungguhan: beberapa cuplikan selama rana terbuka
   int fr=int(uTime*30.+.5);
   float jit=acak(ivec2(gl_FragCoord.xy),fr);
+  // Motion blur: beberapa cuplikan selama rana terbuka
   for(int k=0;k<uN;k++){
     float s=uN==1?0.:(float(k)+jit)/float(uN)-.5;
-    vec2 m=uVel*s; m.y+=uOffV[i]*s;
-    col+=pandang(q+m,lv,lit,uDolly+uDollyV*s,px);
+    col+=pandang(q+uVel*s,lv,lit,uDolly+uDollyV*s,px);
   }
   col/=float(uN);
+  if(uMix>0.) col=mix(col,pandang(uCenterB+(vUv-.5)*uCropB,1.,1.,uDollyB,uCropB.y/1920.),uMix);
 
   vec2 e=vUv-.5;
   col*=1.-.42*dot(e,e);
@@ -109,73 +110,40 @@ void main(){
   // Butiran film: gumpalan kecil, paling terlihat di nada tengah
   vec2 gp=mat2(.8,.6,-.6,.8)*gl_FragCoord.xy/1.8+2000.;
   float y=dot(col,vec3(.3,.59,.11));
-  col+=(butir(gp,fr)+acak(ivec2(gl_FragCoord.xy),fr+999)*.6-.8)*.75*(.035+.06*smoothstep(0.,.35,y)*(1.-smoothstep(.55,1.,y)));
+  col+=(butir(gp,fr)+acak(ivec2(gl_FragCoord.xy),fr+999)*.6-.8)*.55*(.035+.06*smoothstep(0.,.35,y)*(1.-smoothstep(.55,1.,y)));
   o=vec4(clamp(col,0.,1.),1.);
 }`;
 
   const clamp01 = (x) => Math.min(1, Math.max(0, x));
   const smooth = (a, b, t) => { const x = clamp01((t - a) / (b - a)); return x * x * (3 - 2 * x); };
-  const keluar = (a, b, t, p = 3) => 1 - Math.pow(1 - clamp01((t - a) / (b - a)), p);
   const campur = (a, b, k) => a + (b - a) * k;
 
   // ---- Naskah waktu (100 bpm: satu ketukan 0,6 dtk) ----
-  const IRIS = 4.2, BANTING = 8.4, PADAM = 9.6, NYALA = 10.8, POTONG = 16.8, AKHIR = 21.6;
-  // Lebar irisan sengaja tidak sama
-  const TEPI = [0, 0.105, 0.235, 0.33, 0.462, 0.56, 0.688, 0.79, 0.905];
-  const datang = (i) => IRIS + (8 - i) * 0.3;
-  const habis = (i) => BANTING + (8 - i) * 0.15;
+  // Malam turun 2,4-7,8 dan lampu 3,7-7,6: keduanya bertumpuk, tanpa jeda gelap
+  const depan = (t) => smooth(2.4, 7.8, t);
+  const halus = (a, b, t) => { const x = clamp01((t - a) / (b - a)); return x * x * x * (x * (6 * x - 15) + 10); };
 
-  // Tingkat malam per irisan, dan selip vertikal saat irisan mendarat
-  const irisan = (t) => TEPI.map((_, i) => {
-    if (t < IRIS) return { lv: 0, off: 0 };
-    if (t >= PADAM) return { lv: 1, off: 0 };
-    const target = 0.04 + 0.96 * Math.pow(i / 8, 0.9);
-    let lv = 0, off = 0;
-    if (t >= datang(i)) { lv = target; off = 0.085 * (i % 2 ? 1 : -1) * Math.exp(-(t - datang(i)) * 17); }
-    if (t >= habis(i)) { lv = 1; off = 0.06 * (i % 2 ? -1 : 1) * Math.exp(-(t - habis(i)) * 17); }
-    return { lv, off };
-  });
-
-  // Potongan cepat: framing sama, siang lalu malam. [x, y, lebar]
-  const DEKAT = [[0.70, 0.70, 0.24], [0.30, 0.67, 0.25], [0.52, 0.56, 0.23], [0.80, 0.735, 0.22]];
-
-  const kamera = (t) => {
-    let x, y, w, dolly = 0;
-    if (t < NYALA) {
-      x = campur(0.40, 0.55, smooth(-3, NYALA + 1, t)); y = 0.51; w = campur(0.385, 0.40, smooth(0, NYALA, t));
-    } else if (t < POTONG) {
-      const k = keluar(NYALA, NYALA + 2.6, t, 4);
-      x = campur(0.63, 0.66, k) + 0.006 * (t - NYALA);
-      y = campur(0.505, 0.52, k); w = campur(0.41, 0.385, k);
-      dolly = 0.62 * k + 0.012 * (t - NYALA);
-    } else if (t < AKHIR) {
-      const i = Math.min(3, Math.floor((t - POTONG + 1e-6) / 1.2)), u = (t - POTONG - i * 1.2) / 1.2;
-      [x, y, w] = DEKAT[i];
-      w *= 1 - 0.05 * u; x += (i % 2 ? -0.008 : 0.008) * u;
-    } else {
-      const u = (t - AKHIR) / (30 - AKHIR), k = keluar(AKHIR, AKHIR + 1.1, t, 4);
-      x = campur(0.50, 0.56, u); y = campur(0.515, 0.505, u); w = campur(0.36, 0.41, 0.7 * k + 0.3 * u);
-      dolly = campur(0.3, 0.12, k) + 0.1 * u;
-    }
-    // Kamera di tangan: beberapa ayunan lambat yang tidak kelipatan satu sama lain
-    const s = t >= POTONG && t < AKHIR ? 0.6 : 1;
-    x += s * 0.0011 * (Math.sin(t * 1.93) + 0.6 * Math.sin(t * 3.71 + 1) + 0.25 * Math.sin(t * 8.3));
-    y += s * 0.0013 * (Math.sin(t * 1.57 + 2) + 0.55 * Math.sin(t * 4.13) + 0.25 * Math.sin(t * 9.1 + 1));
-    // Hentakan saat lampu menyala dan di tiap potongan
-    const hentak = (t0, a) => t < t0 ? 0 : a * Math.exp(-(t - t0) * 6) * Math.sin((t - t0) * 42);
-    y += hentak(NYALA, 0.011) + hentak(AKHIR, 0.005);
-    return { x, y, w, dolly };
+  // Kamera tiap adegan. Adegan berikutnya masuk dengan larutan lembut
+  const ADEGAN = [
+    { t: 0, k: (t) => ({ x: campur(0.40, 0.665, halus(-2, 10.5, t)) + 0.0035 * Math.max(0, t - 9), y: campur(0.51, 0.52, halus(0, 9, t)), w: campur(0.385, 0.392, halus(0, 9, t)), dolly: 0.55 * halus(4.4, 9.8, t) + 0.01 * Math.max(0, t - 9) }) },
+    { t: 14.4, k: (t) => ({ x: 0.735 - 0.011 * (t - 14.4), y: 0.68, w: 0.272 - 0.003 * (t - 14.4), dolly: 0.05 + 0.02 * (t - 14.4) }) },
+    { t: 17.4, k: (t) => ({ x: 0.27 + 0.011 * (t - 17.4), y: 0.635, w: 0.262 + 0.003 * (t - 17.4), dolly: 0.03 + 0.02 * (t - 17.4) }) },
+    { t: 20.4, k: (t) => { const u = clamp01((t - 20.4) / 9.6), h = 1 - (1 - u) * (1 - u); return { x: 0.5 + 0.06 * u, y: 0.51, w: 0.365 + 0.045 * h, dolly: 0.08 + 0.1 * u }; } },
+  ];
+  const LARUT = 1.0;
+  const kamera = (i, t) => {
+    const k = ADEGAN[i].k(t);
+    // Goyangan tangan yang sangat halus
+    k.x += 0.0008 * (Math.sin(t * 1.13) + 0.5 * Math.sin(t * 2.31 + 1));
+    k.y += 0.0009 * (Math.sin(t * 0.97 + 2) + 0.5 * Math.sin(t * 2.63));
+    return k;
   };
 
-  const KILAT = [{ t: 14.7, a: 0.4, x: 0.6, y: 0.44 }, { t: 25.9, a: 0.5, x: 0.45, y: 0.45 }];
-  const kilat = (d) => d < 0 || d > 1.3 ? 0 : d < 0.14 ? d / 0.14 : d < 0.34 ? 1 - 0.55 * (d - 0.14) / 0.2 : d < 0.5 ? 0.45 + 0.2 * (d - 0.34) / 0.16 : 0.65 * (1.3 - d) / 0.8;
+  const KILAT = [{ t: 12.0, a: 0.32, x: 0.6, y: 0.44 }, { t: 25.2, a: 0.45, x: 0.45, y: 0.45 }];
+  const kilat = (d) => d < 0 || d > 1.6 ? 0 : d < 0.25 ? smooth(0, 0.25, d) : 1 - smooth(0.25, 1.6, d);
 
-  // Bagian layar (px) yang sudah gelap, dipakai untuk warna tulisan
-  window.jalurGelap = (t) => {
-    const s = irisan(t); let d = "";
-    s.forEach(({ lv }, i) => { if (lv > 0.4) d += `M${Math.round(TEPI[i] * 1080)} 0H${Math.round((TEPI[i + 1] ?? 1) * 1080)}V1920H${Math.round(TEPI[i] * 1080)}Z`; });
-    return d || "M0 0Z";
-  };
+  // Titik x (px) tempat tulisan berganti dari tinta gelap ke terang
+  window.batasTulisan = (t) => (1 - (depan(t) * 2.47 - 0.11 - 1.25 * 0.36)) * 1080;
 
   window.buatPemandangan = async (canvas) => {
     const nama = [["uDay", "siang.jpg"], ["uBase", "dasar.jpg"], ["uLights", "lampu.png"], ["uGlow", "glow.jpg"], ["uData", "data.png"]];
@@ -203,40 +171,38 @@ void main(){
     });
     const L = {}, u = (n) => (L[n] ??= gl.getUniformLocation(prog, n));
     return (t) => {
-      // Kecepatan diukur dari kamera itu sendiri selama rana 180 derajat
-      const batas = [0, NYALA, POTONG, POTONG + 1.2, POTONG + 2.4, POTONG + 3.6, AKHIR, 31];
-      const seg = batas.findLastIndex((b) => t >= b - 1e-6), h = 1 / 120;
-      const t0 = Math.max(t - h, batas[seg]), t1 = Math.min(t + h, batas[seg + 1] - 1e-4);
-      const k = kamera(t), a0 = kamera(t0), a1 = kamera(t1);
-      const s = irisan(t), so = irisan(Math.max(0, t - h)), sn = irisan(t + h);
-      const offV = s.map((v, i) => (Math.abs(v.off) > 0.002 ? (Math.abs(so[i].off) > 0 ? sn[i].off - so[i].off : v.off * 0.4) : 0));
+      let i = 0;
+      ADEGAN.forEach((a, j) => { if (t >= a.t - LARUT / 2) i = j; });
+      const campurB = i > 0 ? smooth(ADEGAN[i].t - LARUT / 2, ADEGAN[i].t + LARUT / 2, t) : 0;
+      // Selama larutan: A = adegan lama, B = adegan baru
+      const larut = campurB > 0 && campurB < 1, j = larut ? i - 1 : i;
+      const h = 1 / 120, k = kamera(j, t), a0 = kamera(j, t - h), a1 = kamera(j, t + h);
       const dv = a1.dolly - a0.dolly, vx = a1.x - a0.x, vy = a1.y - a0.y;
-      const gerak = Math.max(Math.abs(dv) * 0.5, Math.abs(vx), Math.abs(vy), ...offV.map(Math.abs));
-      let lv = s.map((v) => v.lv), lit = 1, sky = 1, pop = 0;
-      if (t >= PADAM && t < NYALA) { lit = 0; sky = 0.34; }
-      else if (t >= NYALA && t < POTONG) { lit = 0.04 + 0.96 * keluar(NYALA, NYALA + 1.7, t, 1.7); sky = 0.34 + 0.66 * keluar(NYALA, NYALA + 1.5, t, 2); pop = 3.2 * (1 - smooth(NYALA + 1.2, NYALA + 2.4, t)); }
-      else if (t >= POTONG && t < AKHIR) { const malam = (t - POTONG + 1e-6) % 1.2 >= 0.6; lv = lv.map(() => (malam ? 1 : 0)); }
-      const a = KILAT.map((x) => x.a * kilat(t - x.t)), i = a[1] > a[0] ? 1 : 0;
+      const gerak = Math.max(Math.abs(dv) * 0.5, Math.abs(vx), Math.abs(vy));
+      const a = KILAT.map((x) => x.a * kilat(t - x.t)), m = a[1] > a[0] ? 1 : 0;
+      const rasio = ((2212 / 1659) * canvas.height) / canvas.width;
 
       gl.viewport(0, 0, canvas.width, canvas.height);
-      gl.uniform2f(u("uCrop"), k.w, (k.w * (2212 / 1659) * canvas.height) / canvas.width);
+      gl.uniform2f(u("uCrop"), k.w, k.w * rasio);
       gl.uniform2f(u("uCenter"), k.x, k.y);
       gl.uniform2f(u("uVel"), vx, vy);
       gl.uniform1f(u("uDolly"), k.dolly);
       gl.uniform1f(u("uDollyV"), dv);
-      gl.uniform1i(u("uN"), gerak > 0.0012 ? 10 : 1);
-      gl.uniform1fv(u("uEdge"), TEPI);
-      gl.uniform1fv(u("uLv"), lv);
-      gl.uniform1fv(u("uOff"), s.map((v) => v.off));
-      gl.uniform1fv(u("uOffV"), offV);
-      gl.uniform1f(u("uSlice"), t >= IRIS && t < PADAM ? 1 : 0);
+      gl.uniform1i(u("uN"), gerak > 0.0011 ? 6 : 1);
+      gl.uniform1f(u("uMix"), larut ? campurB : 0);
+      if (larut) {
+        const kb = kamera(i, t);
+        gl.uniform2f(u("uCropB"), kb.w, kb.w * rasio);
+        gl.uniform2f(u("uCenterB"), kb.x, kb.y);
+        gl.uniform1f(u("uDollyB"), kb.dolly);
+      }
+      gl.uniform1f(u("uFront"), depan(t));
+      gl.uniform1f(u("uLit"), smooth(3.7, 7.6, t));
+      gl.uniform1f(u("uPop"), 2.2 * (1 - smooth(7.2, 8.8, t)));
+      gl.uniform1f(u("uCloud"), t * 0.25 + 3 * smooth(1, 9, t));
+      gl.uniform1f(u("uFlash"), a[m]);
+      gl.uniform2f(u("uFlashPos"), KILAT[m].x, KILAT[m].y);
       gl.uniform1f(u("uTime"), t);
-      gl.uniform1f(u("uCloud"), t * 0.3 + 2.2 * smooth(IRIS, PADAM, t));
-      gl.uniform1f(u("uLit"), lit);
-      gl.uniform1f(u("uSky"), sky);
-      gl.uniform1f(u("uPop"), pop);
-      gl.uniform1f(u("uFlash"), a[i]);
-      gl.uniform2f(u("uFlashPos"), KILAT[i].x, KILAT[i].y);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.finish();
     };
