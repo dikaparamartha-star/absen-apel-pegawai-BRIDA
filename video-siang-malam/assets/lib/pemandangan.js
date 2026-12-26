@@ -175,7 +175,7 @@ void main(){
       ADEGAN.forEach((a, j) => { if (t >= a.t - LARUT / 2) i = j; });
       const campurB = i > 0 ? smooth(ADEGAN[i].t - LARUT / 2, ADEGAN[i].t + LARUT / 2, t) : 0;
       // Selama larutan: A = adegan lama, B = adegan baru
-      const larut = campurB > 0 && campurB < 1, j = larut ? i - 1 : i;
+      const larut = i > 0 && campurB < 1, j = larut ? i - 1 : i;
       const h = 1 / 120, k = kamera(j, t), a0 = kamera(j, t - h), a1 = kamera(j, t + h);
       const dv = a1.dolly - a0.dolly, vx = a1.x - a0.x, vy = a1.y - a0.y;
       const gerak = Math.max(Math.abs(dv) * 0.5, Math.abs(vx), Math.abs(vy));
