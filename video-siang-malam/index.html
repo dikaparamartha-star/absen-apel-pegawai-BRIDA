@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=1080, height=1920" />
-    <title>Yogyakarta night live</title>
+    <title>Yogyakarta nightlife</title>
     <script src="assets/lib/gsap.min.js"></script>
     <script src="assets/lib/pemandangan.js"></script>
     <style>
@@ -19,9 +19,8 @@
       .malam { left: 208px; top: 530px; font-size: 144px; }
       .dari { left: 218px; top: 722px; font-size: 56px; letter-spacing: -0.005em; }
       #tinta { z-index: 1; color: #1c2a33; }
-      #terang, #akhir { color: #f6f2e9; }
+      #terang { color: #f6f2e9; }
       #terang { z-index: 2; }
-      #akhir { z-index: 3; }
       #isi { position: absolute; inset: 0; }
     </style>
   </head>
@@ -32,11 +31,8 @@
       </div>
       <!-- Dua lapisan kata yang sama: tinta untuk siang, terang untuk malam, disambung topeng gradasi -->
       <div id="tinta" class="clip judul" data-start="0" data-duration="7.8" data-track-index="1"><span class="kota" data-layout-allow-occlusion data-layout-allow-overlap>Yogyakarta</span></div>
-      <div id="terang" class="clip judul" data-start="2.4" data-duration="12" data-track-index="2">
-        <div id="isi"><span class="kota" data-layout-allow-overlap data-layout-allow-occlusion>Yogyakarta</span><span id="n2" class="malam">night live,</span><span id="n3" class="dari">from HeHa Sky View</span></div>
-      </div>
-      <div id="akhir" class="clip judul" data-start="20.4" data-duration="9.6" data-track-index="1">
-        <span id="a1" class="kota">Yogyakarta</span><span id="a2" class="malam">night live,</span><span id="a3" class="dari">from HeHa Sky View</span>
+      <div id="terang" class="clip judul" data-start="2.4" data-duration="27.6" data-track-index="2">
+        <div id="isi"><span class="kota" data-layout-allow-overlap data-layout-allow-occlusion>Yogyakarta</span><span id="n2" class="malam">nightlife</span><span id="n3" class="dari">from HeHa Sky View</span></div>
       </div>
       <audio id="suasana" src="assets/suasana.wav" data-start="0" data-duration="30" data-track-index="3" data-volume="1"></audio>
     </div>
@@ -57,8 +53,6 @@
         const tl = gsap.timeline({ paused: true });
         const masuk = (id, t) => tl.fromTo(id, { opacity: 0, x: -26 }, { opacity: 1, x: 0, duration: 0.9, ease: "power3.out" }, t);
         masuk("#n2", 7.2); masuk("#n3", 8.1);
-        tl.fromTo("#isi", { opacity: 1 }, { opacity: 0, duration: 0.7, ease: "sine.inOut", immediateRender: false }, 13.5);
-        masuk("#a1", 21); masuk("#a2", 21.3); masuk("#a3", 21.9);
         tl.set({}, {}, 30);
         window.__timelines["main"] = tl;
         lukis(0);

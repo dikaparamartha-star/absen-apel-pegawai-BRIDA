@@ -8,10 +8,9 @@ void main(){ vUv=vec2(p.x*.5+.5,.5-p.y*.5); gl_Position=vec4(p,0.,1.); }`;
 precision highp float;
 in vec2 vUv; out vec4 o;
 uniform sampler2D uDay,uBase,uLights,uGlow,uData;
-uniform vec2 uCrop,uCenter,uFlashPos;
-uniform float uDolly,uDollyV,uTime,uCloud,uLit,uFlash,uPop,uFront,uMix;
-uniform vec2 uCropB,uCenterB,uVel;
-uniform float uDollyB;
+uniform vec2 uCrop,uCenter;
+uniform float uDolly,uDollyV,uTime,uCloud,uLit,uPop,uFront;
+uniform vec2 uVel;
 uniform int uN;
 const float HORIZON=.522;
 const vec2 VP=vec2(.56,HORIZON);
@@ -57,8 +56,6 @@ vec3 pandang(vec2 q,float lv,float lit,float dolly,float px){
     float lum=dot(s,vec3(.3,.59,.11)),under=exp(-up*4.5);
     vec3 nSky=((s-.10)*1.25+.06)*mix(vec3(.80,.85,1.04),vec3(1.16,.98,.86),under)*.86;
     night=mix(nSky,texture(uBase,g).rgb*vec3(.56,.6,.66),gm);
-    vec2 fd=(c-uFlashPos)*vec2(1.,1.7);
-    night+=(1.-gm)*uFlash*exp(-dot(fd,fd)*30.)*(smoothstep(.12,.55,lum)*.8+.2)*(.45+1.1*fbm(c*9.))*vec3(.72,.8,1.);
   }
   if(lv<=.001) return col;
   // Jam di antaranya: cahaya turun dulu, warnanya mendingin belakangan
@@ -101,7 +98,6 @@ void main(){
     col+=pandang(q+uVel*s,lv,lit,uDolly+uDollyV*s,px);
   }
   col/=float(uN);
-  if(uMix>0.) col=mix(col,pandang(uCenterB+(vUv-.5)*uCropB,1.,1.,uDollyB,uCropB.y/1920.),uMix);
 
   vec2 e=vUv-.5;
   col*=1.-.42*dot(e,e);
@@ -123,24 +119,17 @@ void main(){
   const depan = (t) => smooth(2.4, 7.8, t);
   const halus = (a, b, t) => { const x = clamp01((t - a) / (b - a)); return x * x * x * (x * (6 * x - 15) + 10); };
 
-  // Kamera tiap adegan. Adegan berikutnya masuk dengan larutan lembut
-  const ADEGAN = [
-    { t: 0, k: (t) => ({ x: campur(0.40, 0.665, halus(-2, 10.5, t)) + 0.0035 * Math.max(0, t - 9), y: campur(0.51, 0.52, halus(0, 9, t)), w: campur(0.385, 0.392, halus(0, 9, t)), dolly: 0.55 * halus(4.4, 9.8, t) + 0.01 * Math.max(0, t - 9) }) },
-    { t: 14.4, k: (t) => ({ x: 0.735 - 0.011 * (t - 14.4), y: 0.68, w: 0.272 - 0.003 * (t - 14.4), dolly: 0.05 + 0.02 * (t - 14.4) }) },
-    { t: 17.4, k: (t) => ({ x: 0.27 + 0.011 * (t - 17.4), y: 0.635, w: 0.262 + 0.003 * (t - 17.4), dolly: 0.03 + 0.02 * (t - 17.4) }) },
-    { t: 20.4, k: (t) => { const u = clamp01((t - 20.4) / 9.6), h = 1 - (1 - u) * (1 - u); return { x: 0.5 + 0.06 * u, y: 0.51, w: 0.365 + 0.045 * h, dolly: 0.08 + 0.1 * u }; } },
-  ];
-  const LARUT = 1.0;
-  const kamera = (i, t) => {
-    const k = ADEGAN[i].k(t);
-    // Goyangan tangan yang sangat halus
-    k.x += 0.0008 * (Math.sin(t * 1.13) + 0.5 * Math.sin(t * 2.31 + 1));
-    k.y += 0.0009 * (Math.sin(t * 0.97 + 2) + 0.5 * Math.sin(t * 2.63));
-    return k;
-  };
+  // Satu gerakan kamera tanpa potongan: jumlah beberapa ayunan halus yang bertumpuk,
+  // sehingga posisi, kecepatan, dan percepatannya selalu menyambung
+  const kamera = (t) => ({
+    x: 0.40 + 0.265 * halus(-2, 10.5, t) + 0.045 * halus(8, 16.5, t) - 0.25 * halus(13.5, 27, t) + 0.05 * halus(23, 33, t)
+      + 0.0008 * (Math.sin(t * 1.13) + 0.5 * Math.sin(t * 2.31 + 1)),
+    y: 0.51 + 0.01 * halus(0, 9, t) + 0.03 * halus(9.5, 17, t) - 0.04 * halus(19, 31, t)
+      + 0.0009 * (Math.sin(t * 0.97 + 2) + 0.5 * Math.sin(t * 2.63)),
+    w: 0.385 + 0.007 * halus(0, 9, t) - 0.057 * halus(9, 17, t) + 0.07 * halus(18.5, 31, t),
+    dolly: 0.44 * halus(4.4, 10.5, t) + 0.1 * halus(8, 34, t),
+  });
 
-  const KILAT = [{ t: 12.0, a: 0.32, x: 0.6, y: 0.44 }, { t: 25.2, a: 0.45, x: 0.45, y: 0.45 }];
-  const kilat = (d) => d < 0 || d > 1.6 ? 0 : d < 0.25 ? smooth(0, 0.25, d) : 1 - smooth(0.25, 1.6, d);
 
   // Titik x (px) tempat tulisan berganti dari tinta gelap ke terang
   window.batasTulisan = (t) => (1 - (depan(t) * 2.47 - 0.11 - 1.25 * 0.36)) * 1080;
@@ -171,15 +160,9 @@ void main(){
     });
     const L = {}, u = (n) => (L[n] ??= gl.getUniformLocation(prog, n));
     return (t) => {
-      let i = 0;
-      ADEGAN.forEach((a, j) => { if (t >= a.t - LARUT / 2) i = j; });
-      const campurB = i > 0 ? smooth(ADEGAN[i].t - LARUT / 2, ADEGAN[i].t + LARUT / 2, t) : 0;
-      // Selama larutan: A = adegan lama, B = adegan baru
-      const larut = i > 0 && campurB < 1, j = larut ? i - 1 : i;
-      const h = 1 / 120, k = kamera(j, t), a0 = kamera(j, t - h), a1 = kamera(j, t + h);
+      const h = 1 / 120, k = kamera(t), a0 = kamera(t - h), a1 = kamera(t + h);
       const dv = a1.dolly - a0.dolly, vx = a1.x - a0.x, vy = a1.y - a0.y;
       const gerak = Math.max(Math.abs(dv) * 0.5, Math.abs(vx), Math.abs(vy));
-      const a = KILAT.map((x) => x.a * kilat(t - x.t)), m = a[1] > a[0] ? 1 : 0;
       const rasio = ((2212 / 1659) * canvas.height) / canvas.width;
 
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -188,20 +171,11 @@ void main(){
       gl.uniform2f(u("uVel"), vx, vy);
       gl.uniform1f(u("uDolly"), k.dolly);
       gl.uniform1f(u("uDollyV"), dv);
-      gl.uniform1i(u("uN"), gerak > 0.0011 ? 6 : 1);
-      gl.uniform1f(u("uMix"), larut ? campurB : 0);
-      if (larut) {
-        const kb = kamera(i, t);
-        gl.uniform2f(u("uCropB"), kb.w, kb.w * rasio);
-        gl.uniform2f(u("uCenterB"), kb.x, kb.y);
-        gl.uniform1f(u("uDollyB"), kb.dolly);
-      }
+      gl.uniform1i(u("uN"), gerak > 0.0009 ? 6 : gerak > 0.00015 ? 3 : 1);
       gl.uniform1f(u("uFront"), depan(t));
       gl.uniform1f(u("uLit"), smooth(3.7, 7.6, t));
       gl.uniform1f(u("uPop"), 2.2 * (1 - smooth(7.2, 8.8, t)));
       gl.uniform1f(u("uCloud"), t * 0.25 + 3 * smooth(1, 9, t));
-      gl.uniform1f(u("uFlash"), a[m]);
-      gl.uniform2f(u("uFlashPos"), KILAT[m].x, KILAT[m].y);
       gl.uniform1f(u("uTime"), t);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.finish();
