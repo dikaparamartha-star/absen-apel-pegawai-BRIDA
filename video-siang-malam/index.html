@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <title>Yogyakarta siang ke malam</title>
+    <script src="assets/lib/gsap.min.js"></script>
+    <script src="assets/lib/pemandangan.js"></script>
+    <style>
+      @font-face { font-family: "Barlow Condensed"; font-weight: 500; src: url("assets/fonts/barlow-condensed-latin-500-normal.woff2") format("woff2"); }
+      @font-face { font-family: "Barlow Condensed"; font-weight: 600; src: url("assets/fonts/barlow-condensed-latin-600-normal.woff2") format("woff2"); }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1080px; height: 1920px; overflow: hidden; background: #0b0f18; }
+      #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+      #langit { position: absolute; inset: 0; }
+      #pemandangan { display: block; width: 1080px; height: 1920px; }
+      #judul { position: absolute; left: 122px; top: 330px; z-index: 2; width: 780px; font-family: "Barlow Condensed"; }
+      .baris { display: block; white-space: nowrap; }
+      .h { display: inline-block; }
+      #kota, #malam { font-weight: 600; font-size: 188px; line-height: 0.96; letter-spacing: -0.02em; }
+      #dari { margin-top: 34px; font-weight: 500; font-size: 76px; line-height: 1.1; color: #fff3dc; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="30" data-width="1080" data-height="1920">
+      <div id="langit" class="clip" data-start="0" data-duration="30" data-track-index="0">
+        <canvas id="pemandangan" width="1080" height="1920"></canvas>
+      </div>
+      <div id="judul" class="clip" data-start="0" data-duration="30" data-track-index="1">
+        <span id="kota" class="baris">Yogyakarta</span>
+        <span id="malam" class="baris">night live,</span>
+        <span id="dari" class="baris">from HeHa Sky View</span>
+      </div>
+      <audio id="suasana" src="assets/suasana.wav" data-start="0" data-duration="30" data-track-index="2" data-volume="1"></audio>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const siapkan = async () => {
+        const gambar = await window.buatPemandangan(document.getElementById("pemandangan"));
+        await document.fonts.load('600 188px "Barlow Condensed"');
+        await document.fonts.load('500 76px "Barlow Condensed"');
+        window.addEventListener("hf-seek", (e) => gambar(e.detail.time));
+
+        // Huruf dipisah agar bisa menyala satu per satu, seperti lampu kota
+        const pisah = (id) => {
+          const el = document.getElementById(id), teks = el.textContent;
+          el.textContent = "";
+          return [...teks].map((c) => {
+            const s = document.createElement("span");
+            s.className = "h"; s.textContent = c === " " ? "\u00a0" : c;
+            el.appendChild(s);
+            return s;
+          });
+        };
+        const TINTA = "#16263a", NYALA = "#fff3dc";
+        const KILAU = "0 0 6px rgba(255,214,140,1), 0 0 60px rgba(255,170,70,0.95)";
+        const TENANG = "0 0 2px rgba(255,214,140,0.35), 0 0 34px rgba(255,170,70,0.38)";
+        const PADAM = "0 0 2px rgba(255,214,140,0), 0 0 34px rgba(255,170,70,0)";
+        const kota = pisah("kota"), malam = pisah("malam");
+        const tl = gsap.timeline({ paused: true });
+
+        // Siang: "Yogyakarta" tinta gelap. Senja: menyala dari kanan, searah datangnya malam
+        [...kota].reverse().forEach((s, i) => {
+          const t = 7.7 + i * 0.13;
+          tl.fromTo(s, { color: TINTA, textShadow: PADAM }, { color: NYALA, textShadow: KILAU, duration: 0.12, ease: "power2.out" }, t);
+          tl.to(s, { textShadow: TENANG, duration: 0.9, ease: "power2.out" }, t + 0.12);
+        });
+        // Malam: tiap huruf berkedip sekali lalu tetap menyala
+        const urut = [3, 8, 0, 6, 1, 9, 4, 7, 2, 10, 5];
+        malam.forEach((s, i) => {
+          const t = 14.6 + urut[i % urut.length] * 0.085;
+          tl.fromTo(s, { opacity: 0, color: NYALA, textShadow: KILAU }, { opacity: 1, duration: 0.07, ease: "none" }, t);
+          tl.to(s, { opacity: 0.35, duration: 0.07, ease: "none" }, t + 0.09);
+          tl.to(s, { opacity: 1, duration: 0.1, ease: "none" }, t + 0.18);
+          tl.to(s, { textShadow: TENANG, duration: 1, ease: "power2.out" }, t + 0.3);
+        });
+        tl.fromTo("#dari", { opacity: 0, y: 18 }, { opacity: 1, y: 0, duration: 0.9, ease: "power3.out" }, 16.6);
+        tl.set({}, {}, 30);
+        window.__timelines["main"] = tl;
+        gambar(0);
+      };
+      window.__hf = window.__hf || {};
+      window.__hf.buildReady = window.__hf.buildReady || {};
+      window.__hf.buildReady["pemandangan"] = siapkan();
+    </script>
+  </body>
+</html>
