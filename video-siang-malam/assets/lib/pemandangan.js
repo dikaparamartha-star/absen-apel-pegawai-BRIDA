@@ -149,7 +149,7 @@ void main(){
       y = campur(0.505, 0.52, k); w = campur(0.41, 0.385, k);
       dolly = 0.62 * k + 0.012 * (t - NYALA);
     } else if (t < AKHIR) {
-      const i = Math.min(3, Math.floor((t - POTONG) / 1.2)), u = (t - POTONG - i * 1.2) / 1.2;
+      const i = Math.min(3, Math.floor((t - POTONG + 1e-6) / 1.2)), u = (t - POTONG - i * 1.2) / 1.2;
       [x, y, w] = DEKAT[i];
       w *= 1 - 0.05 * u; x += (i % 2 ? -0.008 : 0.008) * u;
     } else {
