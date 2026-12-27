@@ -7,9 +7,10 @@ void main(){ vUv=vec2(p.x*.5+.5,.5-p.y*.5); gl_Position=vec4(p,0.,1.); }`;
   const FRAG = `#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
+uniform vec2 uGelombang;
 uniform sampler2D uDay,uBase,uLights,uGlow,uData;
 uniform vec2 uCrop,uCenter;
-uniform float uDolly,uTime,uCloud,uLit,uPop,uFront;
+uniform float uDolly,uTime,uCloud,uLit,uDaya,uPop,uFront;
 const float HORIZON=.522;
 const vec2 VP=vec2(.56,HORIZON);
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -63,10 +64,12 @@ vec3 pandang(vec2 q,float lv,float lit,float dolly,float px){
   col=lv>=.999?night:exp(mix(log(max(col,.006)),log(max(night,.006)),lv))*mix(vec3(1.),vec3(.86,.98,1.16),sin(lv*3.1416)*.8);
 
   if(lit>0.){
+    vec3 gelap=col;
     vec2 dt=texture(uData,g).rg;
     float front=lit*1.25-dt.r,on=smoothstep(0.,.025,front);
     float pop=1.+uPop*exp(-max(front,0.)*11.)*on,far=1.-smoothstep(0.,.2,r.y);
     float tw=1.+(.1+.3*far)*sin(t*(3.+dt.g*5.)+dt.g*40.);
+    pop+=uGelombang.y*exp(-pow((dt.r-uGelombang.x)/.13,2.));   // riak cahaya di tiap kick
     vec3 l=texture(uLights,g,-.6).rgb;
     col+=l*on*pop*tw*1.15*ground;
     float dg=clamp(length((g-vec2(.83,.735))*vec2(1.,1.6))*1.1,0.,1.);
@@ -78,6 +81,7 @@ vec3 pandang(vec2 q,float lv,float lit,float dolly,float px){
       col+=.95*smoothstep(.7,.95,lit)*(cars(g,vec2(.352,.617),vec2(.500,.660),0.,px)+cars(g,vec2(.500,.660),vec2(.620,.690),.20,px)
         +cars(g,vec2(.620,.690),vec2(.755,.728),.363,px)+cars(g,vec2(.755,.728),vec2(.850,.757),.547,px)+cars(g,vec2(.850,.757),vec2(.985,.803),.677,px));
     col+=exp(-pow((r.y-.008)/.03,2.))*vec3(.075,.068,.06)*lit*lv;
+    col=gelap+(col-gelap)*uDaya;
   }
   return col;
 }
@@ -109,9 +113,21 @@ void main(){
   const smooth = (a, b, t) => { const x = clamp01((t - a) / (b - a)); return x * x * (3 - 2 * x); };
   const campur = (a, b, k) => a + (b - a) * k;
 
-  // ---- Naskah waktu (100 bpm: satu ketukan 0,6 dtk) ----
-  // Malam turun 2,4-7,8 dan lampu 3,7-7,6: keduanya bertumpuk, tanpa jeda gelap
-  const depan = (t) => smooth(2.4, 7.8, t);
+  // ---- Naskah waktu, diukur dari "Did I Stutter?" (126 bpm) ----
+  const KICK = [0.08, 1.52, 2.46, 3.89, 5.32, 6.52, 7.70, 9.13, 10.09, 11.51, 12.94, 14.14, 15.33, 16.75, 17.71, 19.13, 20.56, 21.75, 22.95, 24.37, 25.32, 26.75, 28.18, 29.37];
+  const CLAP = [8.66, 10.57, 12.47, 16.27, 18.18, 20.08, 21.99, 23.90, 27.71, 29.61];
+  const BESAR = [7.70, 15.33, 26.75];                 // musik masuk penuh
+  const dorong = (a, d, t) => 1 - Math.pow(1 - clamp01((t - a) / d), 3);
+  const umur = (daftar, t) => { let u = 99; for (const k of daftar) if (t >= k) u = t - k; return u; };
+  // Malam mengalir terus dan terdorong sedikit lebih jauh di tiap kick
+  const depan = (t) => 0.6 * smooth(0.6, 8.4, t) + 0.08 * (dorong(1.52, 1.3, t) + dorong(2.46, 1.3, t) + dorong(3.89, 1.3, t) + dorong(5.32, 1.2, t) + dorong(7.70, 0.8, t));
+  // Lampu menyala bergelombang di tiap kick, lengkap saat musik masuk penuh
+  const nyala = (t) => 0.1 * dorong(2.46, 1.3, t) + 0.12 * dorong(3.89, 1.4, t) + 0.12 * dorong(5.32, 1.2, t) + 0.12 * dorong(6.52, 1.1, t) + 0.54 * dorong(7.70, 0.9, t);
+  // Daya listrik kota: meredup saat musik teredam (13-15,3) dan berhenti (25,8-26,7)
+  const daya = (t) => {
+    const redup = 0.5 * smooth(12.6, 13.9, t) * (t < 15.33 ? 1 : 0) + 0.68 * smooth(25.75, 26.25, t) * (t < 26.75 ? 1 : 0);
+    return (1 - redup) * (1 + (t < 7.7 ? 0.1 : 0.2) * Math.exp(-umur(KICK, t) * 5) + 0.1 * Math.exp(-umur(CLAP, t) * 7) + 0.55 * Math.exp(-umur(BESAR, t) * 3));
+  };
   const halus = (a, b, t) => { const x = clamp01((t - a) / (b - a)); return x * x * x * (x * (6 * x - 15) + 10); };
 
   // Satu gerakan kamera tanpa potongan: jumlah beberapa ayunan halus yang bertumpuk,
@@ -156,7 +172,10 @@ void main(){
     });
     const L = {}, u = (n) => (L[n] ??= gl.getUniformLocation(prog, n));
     return (t) => {
-      const k = kamera(t);
+      const detik = t;
+      t += 0.02;                                        // cahaya tidak boleh terlambat dari bunyinya
+      const k = kamera(detik), uk = umur(KICK, t), ub = umur(BESAR, t);
+      k.w *= 1 - 0.014 * Math.exp(-ub * 2.6) * (1 - Math.exp(-ub * 30));
       const rasio = ((2212 / 1659) * canvas.height) / canvas.width;
 
       gl.viewport(0, 0, canvas.width, canvas.height);
@@ -164,10 +183,12 @@ void main(){
       gl.uniform2f(u("uCenter"), k.x, k.y);
       gl.uniform1f(u("uDolly"), k.dolly);
       gl.uniform1f(u("uFront"), depan(t));
-      gl.uniform1f(u("uLit"), smooth(3.7, 7.6, t));
-      gl.uniform1f(u("uPop"), 2.2 * (1 - smooth(7.2, 8.8, t)));
-      gl.uniform1f(u("uCloud"), t * 0.25 + 3 * smooth(1, 9, t));
-      gl.uniform1f(u("uTime"), t);
+      gl.uniform1f(u("uLit"), nyala(t));
+      gl.uniform1f(u("uDaya"), daya(t));
+      gl.uniform2f(u("uGelombang"), uk * 1.35 - 0.1, t < 7.7 ? 0 : 0.95 * (1 - smooth(0.35, 0.93, uk)));
+      gl.uniform1f(u("uPop"), 2.2 * (1 - smooth(7.8, 9.4, t)));
+      gl.uniform1f(u("uCloud"), detik * 0.25 + 3 * smooth(1, 9, t));
+      gl.uniform1f(u("uTime"), detik);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.finish();
     };

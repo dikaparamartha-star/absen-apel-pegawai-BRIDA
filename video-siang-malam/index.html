@@ -30,8 +30,8 @@
         <canvas id="pemandangan" width="1080" height="1920" data-layout-allow-overflow></canvas>
       </div>
       <!-- Dua lapisan kata yang sama: tinta untuk siang, terang untuk malam, disambung topeng gradasi -->
-      <div id="tinta" class="clip judul" data-start="0" data-duration="7.8" data-track-index="1"><span class="kota" data-layout-allow-occlusion data-layout-allow-overlap>Yogyakarta</span></div>
-      <div id="terang" class="clip judul" data-start="2.4" data-duration="27.6" data-track-index="2">
+      <div id="tinta" class="clip judul" data-start="0" data-duration="8.6" data-track-index="1"><span class="kota" data-layout-allow-occlusion data-layout-allow-overlap>Yogyakarta</span></div>
+      <div id="terang" class="clip judul" data-start="1" data-duration="29" data-track-index="2">
         <div id="isi"><span class="kota" data-layout-allow-overlap data-layout-allow-occlusion>Yogyakarta</span><span id="n2" class="malam">nightlife</span><span id="n3" class="dari">from HeHa Sky View</span></div>
       </div>
     </div>
@@ -50,8 +50,8 @@
         window.addEventListener("hf-seek", (e) => lukis(e.detail.time));
 
         const tl = gsap.timeline({ paused: true });
-        const masuk = (id, t) => tl.fromTo(id, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.9, ease: "power3.out" }, t);
-        masuk("#n2", 7.2); masuk("#n3", 8.1);
+        const masuk = (id, t) => tl.fromTo(id, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, t);
+        masuk("#n2", 7.7); masuk("#n3", 8.66);   // kick dan clap
         tl.set({}, {}, 30);
         window.__timelines["main"] = tl;
         lukis(0);
