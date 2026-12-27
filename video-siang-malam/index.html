@@ -6,6 +6,7 @@
     <title>Yogyakarta nightlife</title>
     <script src="assets/lib/gsap.min.js"></script>
     <script src="assets/lib/pemandangan.js"></script>
+    <script src="assets/lib/daun.js"></script>
     <style>
       @font-face { font-family: "Libre Caslon Text"; font-style: italic; font-weight: 400; src: url("assets/fonts/libre-caslon-text-latin-400-italic.woff2") format("woff2"); }
       * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -15,6 +16,7 @@
       #pemandangan { display: block; width: 1080px; height: 1920px; }
       .judul { position: absolute; inset: 0; font-family: "Libre Caslon Text"; font-style: italic; font-weight: 400; letter-spacing: -0.025em; }
       .judul span { position: absolute; left: 0; width: 1080px; text-align: center; white-space: nowrap; line-height: 1; }
+      .judul .huruf { position: absolute; top: 0; display: block; line-height: 1; transform-origin: 40% 82%; will-change: transform; }
       .kota { top: 314px; font-size: 132px; }
       .malam { top: 456px; font-size: 132px; }
       .dari { top: 632px; font-size: 56px; letter-spacing: -0.005em; }
@@ -41,8 +43,11 @@
         const gambar = await window.buatPemandangan(document.getElementById("pemandangan"));
         await document.fonts.load('italic 400 150px "Libre Caslon Text"');
         const tinta = document.getElementById("tinta"), terang = document.getElementById("terang");
+        const mulai = { n2: 7.7, n3: 8.66 };             // kick dan clap
+        const huruf = [...document.querySelectorAll(".judul span")].flatMap((el) => window.pecahHuruf(el, mulai[el.id]));
         const lukis = (t) => {
           gambar(t);
+          window.lambai(huruf, t);
           const x = window.batasTulisan(t), a = (x - 150).toFixed(1), b = (x + 150).toFixed(1);
           terang.style.maskImage = `linear-gradient(90deg, transparent ${a}px, #000 ${b}px)`;
           tinta.style.maskImage = `linear-gradient(90deg, #000 ${a}px, transparent ${b}px)`;
@@ -50,8 +55,6 @@
         window.addEventListener("hf-seek", (e) => lukis(e.detail.time));
 
         const tl = gsap.timeline({ paused: true });
-        const masuk = (id, t) => tl.fromTo(id, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.55, ease: "power3.out" }, t);
-        masuk("#n2", 7.7); masuk("#n3", 8.66);   // kick dan clap
         tl.set({}, {}, 30);
         window.__timelines["main"] = tl;
         lukis(0);
