@@ -1,0 +1,7 @@
+node_modules
+dist
+.DS_Store
+.env
+out
+# Foto keluarga: repo ini publik, jadi tidak ikut diunggah
+public/foto
