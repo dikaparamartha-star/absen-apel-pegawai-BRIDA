@@ -7,10 +7,14 @@ import {
   staticFile,
   useCurrentFrame,
 } from "remotion";
+import { useContext } from "react";
+import { Irama, pantul, useDenyut } from "./energi";
 
 // Gerak bertahap ala stop motion: tempelan mendarat, lalu bergoyang sangat kecil
 const useTempel = (biji: string, tunda = 0) => {
   const frame = useCurrentFrame() - tunda;
+  const energik = useContext(Irama) !== null;
+  const { pukul, arah } = useDenyut();
   const mendarat = (dari: number, ke: number) =>
     interpolate(frame, [0, 10], [dari, ke], {
       easing: Easing.bezier(0.2, 0.9, 0.3, 1),
@@ -18,6 +22,18 @@ const useTempel = (biji: string, tunda = 0) => {
       extrapolateRight: "clamp",
       posterize: 2,
     });
+  if (energik) {
+    const p = pantul(frame + 1);
+    const sudut = random(biji + "arah") * Math.PI * 2;
+    const diam = frame > 14 ? 1 : 0;
+    return {
+      opacity: frame < 0 ? 0 : 1,
+      scale: String(1 + (1 - p) * 0.75 + diam * pukul * 0.035),
+      rotate: `${(1 - p) * (random(biji) - 0.5) * 70 + diam * arah * (0.8 + random(biji + "a") * 0.9)}deg`,
+      translate: `${(1 - p) * Math.cos(sudut) * 620}px ${(1 - p) * Math.sin(sudut) * 620}px`,
+      bayang: 9 + Math.max(0, 1 - p) * 36,
+    };
+  }
   const langkah = Math.floor(Math.max(0, frame) / 12);
   const goyang = (random(`${biji}${langkah}`) - 0.5) * 0.9;
   const miring = (random(biji) - 0.5) * 26;
@@ -25,6 +41,7 @@ const useTempel = (biji: string, tunda = 0) => {
     opacity: frame < 0 ? 0 : 1,
     scale: String(mendarat(1.4, 1)),
     rotate: `${mendarat(miring, 0) + goyang}deg`,
+    translate: "0px 0px",
     bayang: mendarat(46, 9),
   };
 };
@@ -64,7 +81,14 @@ type Gaya = { readonly style?: React.CSSProperties };
 
 // Lembar kertas besar dengan tepi sobek
 export const Lembar = Interactive.create({
-  Component: ({ warna, style }: Gaya & { readonly warna: string }) => (
+  Component: ({
+    warna,
+    children,
+    style,
+  }: Gaya & {
+    readonly warna: string;
+    readonly children?: React.ReactNode;
+  }) => (
     <div style={{ position: "absolute", ...style }}>
       <div
         style={{
@@ -90,6 +114,7 @@ export const Lembar = Interactive.create({
           clipPath: sobek(warna, 14, 70),
         }}
       >
+        {children}
         <Serat />
       </div>
     </div>
@@ -115,6 +140,7 @@ export const Tempel = Interactive.create({
             opacity: g.opacity,
             scale: g.scale,
             rotate: g.rotate,
+            translate: g.translate,
             filter: `drop-shadow(0 ${g.bayang * 0.6}px ${g.bayang}px rgba(20,8,12,.5))`,
           }}
         >
@@ -147,6 +173,7 @@ export const Stiker = Interactive.create({
             opacity: g.opacity,
             scale: g.scale,
             rotate: g.rotate,
+            translate: g.translate,
             filter: `drop-shadow(0 ${g.bayang * 0.5}px ${g.bayang}px rgba(20,8,12,.55))`,
           }}
         />
@@ -184,6 +211,7 @@ export const Cetak = Interactive.create({
             opacity: g.opacity,
             scale: g.scale,
             rotate: g.rotate,
+            translate: g.translate,
             boxShadow: `0 ${g.bayang * 0.7}px ${g.bayang * 1.8}px rgba(20,8,12,.55)`,
             position: "relative",
           }}
@@ -280,6 +308,7 @@ const Kata: React.FC<{
         opacity: g.opacity,
         scale: g.scale,
         rotate: g.rotate,
+        translate: g.translate,
         filter: `drop-shadow(0 ${g.bayang * 0.4}px ${g.bayang * 0.6}px rgba(20,8,12,.45))`,
       }}
     >
@@ -314,6 +343,7 @@ export const Kamboja = Interactive.create({
             opacity: g.opacity,
             scale: g.scale,
             rotate: g.rotate,
+            translate: g.translate,
             filter: `drop-shadow(0 ${g.bayang * 0.5}px ${g.bayang * 0.7}px rgba(20,8,12,.5))`,
           }}
         >

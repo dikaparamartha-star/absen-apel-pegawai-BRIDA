@@ -1,6 +1,7 @@
 import { loadFont } from "@remotion/fonts";
 import { Composition, staticFile } from "remotion";
 import { UlangTahun } from "./UlangTahun";
+import { UlangTahunEnergik } from "./UlangTahunEnergik";
 
 loadFont({
   family: "Yeseva One",
@@ -13,13 +14,23 @@ loadFont({
 
 export const RemotionRoot: React.FC = () => {
   return (
-    <Composition
-      id="UlangTahun"
-      component={UlangTahun}
-      durationInFrames={840}
-      fps={30}
-      width={1080}
-      height={1920}
-    />
+    <>
+      <Composition
+        id="UlangTahun"
+        component={UlangTahun}
+        durationInFrames={840}
+        fps={30}
+        width={1080}
+        height={1920}
+      />
+      <Composition
+        id="UlangTahunEnergik"
+        component={UlangTahunEnergik}
+        durationInFrames={900}
+        fps={30}
+        width={1080}
+        height={1920}
+      />
+    </>
   );
 };
