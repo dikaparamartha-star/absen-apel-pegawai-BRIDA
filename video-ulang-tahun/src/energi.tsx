@@ -25,7 +25,8 @@ export const useDenyut = () => {
   const sebelum = ke % 2 === 0 ? -1 : 1;
   const ayun = sisa / KETUK;
   return {
-    pukul: 1.5 * (1 - Math.exp(-sisa / 3)) * Math.exp(-sisa / 7),
+    // mengembang dan mengempis halus, tanpa sentakan di awal denyut
+    pukul: Math.sin(Math.PI * Math.pow(sisa / KETUK, 0.7)) ** 2,
     // berayun ke sisi lain di tiap ketukan
     arah: sebelum * (1 - 2 * ayun * ayun * (3 - 2 * ayun)),
   };
