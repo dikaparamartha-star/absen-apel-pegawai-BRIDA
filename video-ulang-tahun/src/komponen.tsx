@@ -25,12 +25,12 @@ const useTempel = (biji: string, tunda = 0) => {
   if (energik) {
     const p = pantul(frame + 1);
     const sudut = random(biji + "arah") * Math.PI * 2;
-    const diam = frame > 14 ? 1 : 0;
+    const diam = Math.min(1, Math.max(0, (frame - 20) / 12));
     return {
       opacity: frame < 0 ? 0 : 1,
-      scale: String(1 + (1 - p) * 0.75 + diam * pukul * 0.035),
-      rotate: `${(1 - p) * (random(biji) - 0.5) * 70 + diam * arah * (0.8 + random(biji + "a") * 0.9)}deg`,
-      translate: `${(1 - p) * Math.cos(sudut) * 620}px ${(1 - p) * Math.sin(sudut) * 620}px`,
+      scale: String(1 + (1 - p) * 0.75 + diam * pukul * 0.02),
+      rotate: `${(1 - p) * (random(biji) - 0.5) * 46 + diam * arah * (0.8 + random(biji + "a") * 0.9)}deg`,
+      translate: `${(1 - p) * Math.cos(sudut) * 480}px ${(1 - p) * Math.sin(sudut) * 480}px`,
       bayang: 9 + Math.max(0, 1 - p) * 36,
     };
   }

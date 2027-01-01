@@ -7,8 +7,8 @@ import {
   useCurrentFrame,
 } from "remotion";
 
-// 120 bpm pada 30 fps: satu ketukan = 15 frame
-export const KETUK = 15;
+// 60 bpm pada 30 fps: satu denyut = 30 frame (pas juga untuk lagu 120 bpm)
+export const KETUK = 30;
 
 // Nomor frame mutlak; null berarti versi tenang tanpa denyut
 export const Irama = createContext<number | null>(null);
@@ -23,9 +23,9 @@ export const useDenyut = () => {
   const sisa = ((f % KETUK) + KETUK) % KETUK;
   const ke = Math.floor(f / KETUK);
   const sebelum = ke % 2 === 0 ? -1 : 1;
-  const ayun = Math.min(1, sisa / 6);
+  const ayun = sisa / KETUK;
   return {
-    pukul: Math.exp(-sisa / 4),
+    pukul: 1.5 * (1 - Math.exp(-sisa / 3)) * Math.exp(-sisa / 7),
     // berayun ke sisi lain di tiap ketukan
     arah: sebelum * (1 - 2 * ayun * ayun * (3 - 2 * ayun)),
   };
@@ -33,107 +33,46 @@ export const useDenyut = () => {
 
 // Mendarat dengan pantulan: lewat sedikit, lalu kembali
 export const pantul = (u: number) =>
-  u <= 0 ? 0 : 1 - Math.exp(-u / 3.2) * Math.cos(u / 2.6);
+  u <= 0 ? 0 : 1 - Math.exp(-u / 5) * Math.cos(u / 4.8);
 
 type Gaya = { readonly style?: React.CSSProperties };
 
-// Sinar besar yang berputar di latar
-export const Sinar = Interactive.create({
+// Gradasi warna yang mengalir pelan; tiap warna berjalan di lintasannya sendiri
+export const Gradasi = Interactive.create({
   Component: ({
-    warna,
-    jumlah,
-    laju,
+    satu,
+    dua,
+    tiga,
     style,
   }: Gaya & {
-    readonly warna: string;
-    readonly jumlah: number;
-    readonly laju: number;
+    readonly satu: string;
+    readonly dua: string;
+    readonly tiga: string;
   }) => {
-    const frame = useCurrentFrame();
-    const { pukul } = useDenyut();
+    const t = useCurrentFrame() / 30;
+    const titik = (x: number, y: number, laju: number, fase: number) =>
+      `${x + 24 * Math.sin(t * laju + fase)}% ${y + 20 * Math.cos(t * laju * 0.8 + fase)}%`;
+    const awan = (warna: string, di: string, besar: number) =>
+      `radial-gradient(circle at ${di}, ${warna} 0%, color-mix(in srgb, ${warna} 55%, transparent) ${besar * 0.45}%, transparent ${besar}%)`;
     return (
-      <div style={{ position: "absolute", ...style }}>
-        <svg
-          viewBox="-100 -100 200 200"
-          style={{
-            width: "100%",
-            display: "block",
-            overflow: "visible",
-            rotate: `${frame * laju + pukul * 3}deg`,
-          }}
-        >
-          {Array.from({ length: jumlah }, (_, i) => (
-            <path
-              key={i}
-              d={`M0 0 L${100 * Math.cos(Math.PI / jumlah / 2)} ${-100 * Math.sin(Math.PI / jumlah / 2)} L${100 * Math.cos(Math.PI / jumlah / 2)} ${100 * Math.sin(Math.PI / jumlah / 2)} Z`}
-              transform={`rotate(${(i * 360) / jumlah})`}
-              fill={warna}
-            />
-          ))}
-        </svg>
-      </div>
+      <div
+        style={{
+          position: "absolute",
+          ...style,
+          background: [
+            awan(satu, titik(28, 30, 0.75, 0), 52),
+            awan(dua, titik(76, 52, 0.6, 2.1), 56),
+            awan(tiga, titik(40, 84, 0.68, 4.2), 54),
+          ].join(","),
+        }}
+      />
     );
   },
   layout: "none",
   schema: {
-    warna: { type: "color", default: "#ffffff", description: "Warna sinar" },
-    jumlah: {
-      type: "number",
-      default: 16,
-      min: 4,
-      max: 40,
-      integer: true,
-      keyframable: false,
-      hiddenFromList: false,
-      description: "Jumlah sinar",
-    },
-    laju: {
-      type: "number",
-      default: 0.5,
-      keyframable: false,
-      hiddenFromList: false,
-      description: "Kecepatan putar",
-    },
-  },
-});
-
-// Titik-titik atau garis miring yang terus berjalan
-export const Pola = Interactive.create({
-  Component: ({
-    warna,
-    bentuk,
-    style,
-  }: Gaya & { readonly warna: string; readonly bentuk: string }) => {
-    const frame = useCurrentFrame();
-    const { pukul } = useDenyut();
-    const id = `pola-${bentuk}`;
-    return (
-      <div style={{ position: "absolute", ...style }}>
-        <svg width="100%" height="100%" style={{ display: "block" }}>
-          <defs>
-            <pattern
-              id={id}
-              width="90"
-              height="90"
-              patternUnits="userSpaceOnUse"
-              patternTransform={`rotate(${bentuk === "garis" ? 35 : 20}) translate(${frame * 2.4} 0)`}
-            >
-              {bentuk === "garis" ? (
-                <rect width={40 + pukul * 12} height="90" fill={warna} />
-              ) : (
-                <circle cx="45" cy="45" r={13 + pukul * 9} fill={warna} />
-              )}
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill={`url(#${id})`} />
-        </svg>
-      </div>
-    );
-  },
-  layout: "none",
-  schema: {
-    warna: { type: "color", default: "#ffffff", description: "Warna pola" },
-    bentuk: { type: "string", default: "titik", description: "titik / garis" },
+    satu: { type: "color", default: "#e9bfd0", description: "Warna pertama" },
+    dua: { type: "color", default: "#8c82bd", description: "Warna kedua" },
+    tiga: { type: "color", default: "#f3d3ae", description: "Warna ketiga" },
   },
 });
 
@@ -220,8 +159,8 @@ export const Ledakan = Interactive.create({
     readonly biji: string;
   }) => {
     const frame = useCurrentFrame();
-    if (frame > 46) return null;
-    const t = 1 - Math.exp(-frame / 7);
+    if (frame > 66) return null;
+    const t = 1 - Math.exp(-frame / 11);
     return (
       <div style={{ position: "absolute", width: 0, height: 0, ...style }}>
         {Array.from({ length: jumlah }, (_, i) => {
@@ -239,10 +178,10 @@ export const Ledakan = Interactive.create({
                 left: -besar / 2,
                 top: -besar / 2,
                 background: ["#f9f4ea", "#d9a441", "#c22536", "#d3c8dd"][i % 4],
-                translate: `${Math.cos(sudut) * r}px ${Math.sin(sudut) * r + frame * frame * 0.35}px`,
-                rotate: `${a("q") * 360 + frame * (a("v") - 0.5) * 40}deg`,
+                translate: `${Math.cos(sudut) * r}px ${Math.sin(sudut) * r + frame * frame * 0.17}px`,
+                rotate: `${a("q") * 360 + frame * (a("v") - 0.5) * 22}deg`,
                 scale: String(
-                  interpolate(frame, [26, 46], [1, 0], {
+                  interpolate(frame, [38, 66], [1, 0], {
                     extrapolateLeft: "clamp",
                     extrapolateRight: "clamp",
                   }),
@@ -288,8 +227,8 @@ export const KembangApi = Interactive.create({
       extrapolateRight: "clamp",
       easing: Easing.out(Easing.cubic),
     } as const;
-    const luar = interpolate(frame, [0, 16], [0, 96], jepit);
-    const dalam = interpolate(frame, [6, 30], [0, 96], jepit);
+    const luar = interpolate(frame, [0, 24], [0, 96], jepit);
+    const dalam = interpolate(frame, [10, 46], [0, 96], jepit);
     return (
       <div style={{ position: "absolute", ...style }}>
         <svg
@@ -329,17 +268,17 @@ export const Huruf = Interactive.create({
     return (
       <div style={{ position: "absolute", whiteSpace: "pre", ...style }}>
         {[...teks].map((h, i) => {
-          const u = frame - i * 2;
+          const u = frame - i * 3;
           const p = pantul(u);
-          const s = (((mutlak - i * 1.2) % KETUK) + KETUK) % KETUK;
-          const loncat = u > 16 ? Math.sin(Math.min(1, s / 9) * Math.PI) : 0;
+          const s = (((mutlak - i * 2) % KETUK) + KETUK) % KETUK;
+          const loncat = u > 28 ? Math.sin(Math.min(1, s / 20) * Math.PI) : 0;
           return (
             <span
               key={i}
               style={{
                 display: "inline-block",
                 opacity: u < 0 ? 0 : 1,
-                translate: `0px ${(1 - p) * -420 - loncat * 13}px`,
+                translate: `0px ${(1 - p) * -420 - loncat * 9}px`,
                 rotate: `${(1 - p) * (random(teks + i) - 0.5) * 90}deg`,
                 filter: "drop-shadow(0 5px 6px rgba(20,8,12,.4))",
               }}
@@ -355,58 +294,5 @@ export const Huruf = Interactive.create({
   schema: {
     ...Interactive.textSchema,
     teks: { type: "string", default: "", description: "Tulisan" },
-  },
-});
-
-// Angka yang bergulir ke angka berikutnya pada frame tertentu
-export const Gulir = Interactive.create({
-  Component: ({
-    dari,
-    ke,
-    saat,
-    style,
-  }: Gaya & {
-    readonly dari: string;
-    readonly ke: string;
-    readonly saat: number;
-  }) => {
-    const frame = useCurrentFrame();
-    const g = pantul(frame - saat);
-    const masuk = pantul(frame);
-    const { pukul } = useDenyut();
-    return (
-      <div style={{ position: "absolute", ...style }}>
-        <div
-          style={{
-            opacity: frame < 0 ? 0 : 1,
-            translate: `0px ${(1 - masuk) * 700}px`,
-            scale: `${1 - pukul * 0.03} ${1 + pukul * 0.05}`,
-            transformOrigin: "50% 100%",
-            filter: "drop-shadow(0 6px 8px rgba(20,8,12,.45))",
-          }}
-        >
-          <div style={{ overflow: "hidden", height: "1.02em" }}>
-            <div style={{ translate: `0em ${-1.1 * g}em` }}>
-              <div style={{ height: "1.1em" }}>{dari}</div>
-              <div style={{ height: "1.1em" }}>{ke}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  },
-  layout: "none",
-  schema: {
-    ...Interactive.textSchema,
-    dari: { type: "string", default: "6", description: "Angka awal" },
-    ke: { type: "string", default: "7", description: "Angka akhir" },
-    saat: {
-      type: "number",
-      default: 30,
-      integer: true,
-      keyframable: false,
-      hiddenFromList: false,
-      description: "Bergulir pada frame",
-    },
   },
 });
